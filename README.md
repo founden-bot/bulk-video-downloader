@@ -67,6 +67,15 @@ for video in download(links, out="videos", quality="720", workers=4):
 Results come as they are ready. `fetch(link)` does one, `expand(link)` lists the videos of a playlist or channel, and
 `links_in(text)` finds the links in any text.
 
+## In Claude Code, Codex or Cursor
+
+```bash
+npx skills add founden-bot/bulk-video-downloader
+```
+
+Then ask for what you want: "download the last 20 Shorts of @NASA as MP3". Or without the skill, name the command:
+`uvx bulk-video-downloader`, which needs no installation.
+
 ## On a server YouTube blocks
 
 ```bash
