@@ -124,6 +124,8 @@ Alone, three other machines of theirs got the same 3 of 10 that evening.
 
 - Through the API: YouTube, TikTok, Instagram, Facebook, X and Vimeo. Private and members-only videos, live streams that are still
   running, and the Vimeo videos shown only to people who pass a check on its page, are not delivered.
+- Only some seconds of each video, from a list with start and end times or a dataset such as AudioSet or Kinetics?
+  [youtube-dataset-downloader](https://github.com/founden-bot/youtube-dataset-downloader) is built on this and cuts the clips.
 - One request at a time in your own app? [video-download-api](https://github.com/founden-bot/video-download-api) is the same
   downloader as a small web server. Already use yt-dlp? The plugin
   [yt-dlp-suprsonic](https://github.com/founden-bot/yt-dlp-suprsonic) leaves your command as it is.
