@@ -1,0 +1,154 @@
+"""The downloader against a stand-in for the API and a site that refuses: no network, no key, no credits."""
+
+import csv
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+import yt_dlp
+from bulk_video_downloader import Budget, cli, download, engine, expand, fetch, links_in
+from yt_dlp.extractor.youtube import YoutubeIE
+from yt_dlp.plugins import load_all_plugins
+from yt_dlp.utils import ExtractorError
+
+load_all_plugins()
+from yt_dlp_plugins.extractor import suprsonic  # noqa: E402
+
+FILE = b"0" * 4096
+FREE, BLOCKED, GONE = ("https://www.youtube.com/watch?v=" + name for name in ("freefreefre", "blockedblock"[:11], "gonegonegon"))
+
+
+class Api(BaseHTTPRequestHandler):
+    asked, credits = [], 100
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        type(self).asked.append({**body, "agent": self.headers["User-Agent"]})
+        if type(self).credits < 3:
+            answer = {"success": False, "error": {"status": 402, "detail": "Insufficient credits.",
+                                                  "payment_url": "https://suprsonic.ai/plans"}}
+        else:
+            type(self).credits -= 3
+            answer = {"success": True, "credits_used": 3, "data": {
+                "status": "done", "download_url": f"http://{self.headers['Host']}/file.mp4", "quality": "720",
+                "filesize_mb": 0.1, "title": "Through the API", "duration_seconds": 19}}
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(answer).encode())
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(FILE)))
+        self.end_headers()
+        self.wfile.write(FILE)
+
+    def log_message(self, *_):
+        pass
+
+
+@pytest.fixture
+def api(monkeypatch):
+    server = HTTPServer(("127.0.0.1", 0), Api)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+
+    def site(self, url):
+        name = self._match_id(url)
+        if name.startswith("free"):
+            return {"id": name, "title": "From the site", "uploader": "Somebody", "duration": 19.4, "formats": [{
+                "format_id": "18", "url": f"{base}/file.mp4", "ext": "mp4", "vcodec": "avc1", "acodec": "mp4a",
+                "width": 1280, "height": 720}]}
+        raise ExtractorError("Sign in to confirm you’re not a bot" if name.startswith("blocked") else "Private video",
+                             expected=True, video_id=name)
+
+    monkeypatch.setattr(YoutubeIE.__wrapped__ if hasattr(YoutubeIE, "__wrapped__") else YoutubeIE, "_real_extract", site)
+    monkeypatch.setattr(suprsonic, "API", f"{base}/v1/video/download")
+    monkeypatch.setenv("SUPRSONIC_API_KEY", "omk_test")
+    Api.asked, Api.credits = [], 100
+    yield Api
+    server.shutdown()
+
+
+def test_links_are_found_in_any_text():
+    text = 'name;link\nA,https://youtu.be/a1?t=5,1\n"b","https://x.com/u/status/1"\n{"url":"https://youtu.be/a1?t=5"}\nSee https://vimeo.com/9.'
+    assert links_in(text) == ["https://youtu.be/a1?t=5", "https://x.com/u/status/1", "https://vimeo.com/9"]
+
+
+def test_a_video_the_site_gives_is_free(api, tmp_path):
+    video = fetch(FREE, str(tmp_path), quality="720")
+    assert (video.status, video.source, video.credits, video.title, video.seconds) == ("done", "site", 0, "From the site", 19)
+    assert video.resolution == "1280x720" and video.size == len(FILE) and not api.asked
+
+
+def test_a_refused_video_comes_through_the_api_and_says_who_asked(api, tmp_path):
+    video = fetch(BLOCKED, str(tmp_path), quality="720")
+    assert (video.status, video.source, video.credits) == ("done", "suprsonic", 3)
+    assert api.asked[0]["quality"] == "720" and api.asked[0]["agent"].startswith("bulk-video-downloader/")
+
+
+def test_without_a_key_or_the_api_nothing_is_asked(api, tmp_path, monkeypatch):
+    monkeypatch.delenv("SUPRSONIC_API_KEY")
+    video = fetch(BLOCKED, str(tmp_path))
+    assert (video.status, video.reason) == ("failed", "no_key") and "suprsonic.ai/get-api-key" in video.help_link
+    assert video.error.endswith("Sign in to confirm you’re not a bot.")
+    assert fetch(BLOCKED, str(tmp_path), use_api=False, api_key="omk").reason == "failed" and not api.asked
+
+
+def test_a_run_never_uses_more_credits_than_it_may(api, tmp_path):
+    links = [BLOCKED + "", *(f"https://www.youtube.com/watch?v=blocked000{number}" for number in range(5))]
+    videos = list(download(links, str(tmp_path), workers=4, max_credits=7))
+    assert sorted(video.reason or video.status for video in videos) == ["done"] * 2 + ["limit"] * 4
+    assert len(api.asked) == 2
+
+
+def test_an_empty_account_is_asked_once_and_free_videos_go_on(api, tmp_path):
+    api.credits = 0
+    videos = list(download([BLOCKED, "https://www.youtube.com/watch?v=blocked0002", GONE, FREE], str(tmp_path), workers=1))
+    assert [video.reason for video in videos] == ["no_credits", "no_credits", "no_credits", ""]
+    assert all(video.help_link == "https://suprsonic.ai/plans" for video in videos[:3]) and len(api.asked) == 1
+
+
+def test_what_is_wrong_is_said_before_anything_runs(tmp_path):
+    with pytest.raises(ValueError, match="quality is one of"):
+        next(download([FREE], str(tmp_path), quality="4k"))
+    assert not Budget(2).hold(3) and Budget().hold(3)
+
+
+def test_a_single_video_is_no_list(monkeypatch):
+    monkeypatch.setattr(yt_dlp.YoutubeDL, "extract_info", lambda *_, **__: pytest.fail("the network was used"))
+    assert expand(FREE) == [FREE]
+
+
+def test_a_channel_gives_its_videos(monkeypatch):
+    tabs = {"entries": [{"entries": [{"url": "https://youtu.be/a"}, {"url": "https://youtu.be/b"}]}, None,
+                        {"entries": [{"url": "https://youtu.be/b"}, {"url": "https://youtu.be/c"}]}]}
+    monkeypatch.setattr(yt_dlp.YoutubeDL, "extract_info", lambda *_, **__: tabs)
+    assert expand("https://www.youtube.com/@somebody", 2) == ["https://youtu.be/a", "https://youtu.be/b"]
+
+
+def test_a_second_run_goes_on_where_the_first_stopped(api, tmp_path, capsys):
+    (tmp_path / "links.csv").write_text(f"a,{FREE}\nb,{BLOCKED}\n")
+    out = tmp_path / "out"
+    api.credits = 0
+    assert cli.main([str(tmp_path / "links.csv"), "-o", str(out)]) == 1
+    said = capsys.readouterr().out
+    assert "1 x Sign in to confirm you’re not a bot" in said and "https://suprsonic.ai/plans" in said
+    api.credits = 3
+    assert cli.main([str(tmp_path / "links.csv"), "-o", str(out)]) == 0
+    assert "1 video already in" in capsys.readouterr().out
+    with open(out / "report.csv", newline="") as file:
+        rows = {row["link"]: row for row in csv.DictReader(file)}
+    assert len(rows) == 2 and {row["status"] for row in rows.values()} == {"done"}
+    assert rows[FREE]["source"] == "site" and rows[BLOCKED]["credits"] == "3"
+
+
+def test_a_dry_run_saves_nothing(api, tmp_path, capsys):
+    assert cli.main([FREE, BLOCKED, "-o", str(tmp_path / "out"), "--dry-run"]) == 0
+    assert "At most 6 credits" in capsys.readouterr().out and not (tmp_path / "out").exists() and not api.asked
+
+
+def test_the_command_says_when_a_file_is_missing(tmp_path):
+    with pytest.raises(SystemExit, match="no such file"):
+        cli.main([str(tmp_path / "nothing.txt")])
+    assert engine.VIDEO_CREDITS == suprsonic.CREDITS["mp4"] and engine.AUDIO_CREDITS == suprsonic.CREDITS["m4a"]

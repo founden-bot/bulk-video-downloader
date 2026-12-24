@@ -1,0 +1,28 @@
+name: On a server YouTube blocks
+
+# GitHub's machines are ordinary cloud servers, so sites treat them as they treat yours. This asks for the same videos
+# there twice: from their sites alone, then with a key.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -q .
+      - run: python tests/measure.py
+        env:
+          SUPRSONIC_API_KEY: ${{ secrets.SUPRSONIC_API_KEY }}

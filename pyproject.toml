@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bulk-video-downloader"
+version = "0.1.0"
+description = "Download many videos from a list of links: YouTube, Shorts, TikTok, Instagram Reels, Facebook, X. A command and a Python function that go on where they stopped, also on servers YouTube blocks."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Suprsonic", email = "support@suprsonic.ai" }]
+keywords = ["bulk-video-downloader", "batch-download", "youtube-downloader", "youtube-shorts", "tiktok-downloader", "instagram-reels-downloader", "facebook-video-downloader", "twitter-video-downloader", "video-download-api", "youtube-to-mp3", "yt-dlp", "csv"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Topic :: Multimedia :: Video",
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "yt-dlp[default,deno]>=2026.6.9",
+    "yt-dlp-suprsonic>=0.1.2",
+    "imageio-ffmpeg>=0.6",
+]
+
+[project.scripts]
+bulk-video-downloader = "bulk_video_downloader.cli:main"
+
+[project.urls]
+Homepage = "https://suprsonic.ai/apis/video-download?utm_source=bulk-video-downloader&utm_medium=pypi"
+Pricing = "https://suprsonic.ai/plans?utm_source=bulk-video-downloader&utm_medium=pypi"
+Source = "https://github.com/founden-bot/bulk-video-downloader"
+Issues = "https://github.com/founden-bot/bulk-video-downloader/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["bulk_video_downloader"]
+
+[tool.hatch.build.targets.sdist]
+include = ["bulk_video_downloader/", "tests/", "README.md", "LICENSE"]

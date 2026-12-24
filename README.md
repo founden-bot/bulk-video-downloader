@@ -1,0 +1,103 @@
+# Bulk video downloader
+
+Give it a list of links, get the videos: YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, X (Twitter), Vimeo and
+the [other sites yt-dlp reads](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). As MP4, or the sound as MP3 or
+M4A.
+
+```bash
+pip install bulk-video-downloader
+bulk-video-downloader links.csv
+```
+
+```
+[1/3] Me at the zoo [jNQXAC9IVRw].mp4  0.6 MB, free
+[2/3] Become a NASA Astronaut! [k5Z7sFwFF7Q].mp4  8.3 MB, free
+[3/3] Big Buck Bunny 60fps 4K [aqz-KE-bpKQ].mp4  170.9 MB, 3 credits
+
+3 videos saved in videos (2 free, 1 through the API for 3 credits), 0 not. The list is in videos/report.csv
+```
+
+- **Any list.** A text file, a CSV, JSON, or a page you saved: every link in it is taken, each once. A playlist, a channel or a
+  profile gives all its videos.
+- **Goes on where it stopped.** Run the same command again and it downloads only what is missing. `videos/report.csv` says what
+  came of every link: file, title, uploader, length, and why one failed.
+- **Nothing else to install.** FFmpeg and the JavaScript runtime YouTube needs come with it.
+- **Also on a server.** YouTube, and at times TikTok and Instagram, turn away the addresses of cloud servers ("Sign in to confirm
+  you're not a bot"). With a key, the videos they refuse come through
+  [Suprsonic's video download API](https://suprsonic.ai/apis/video-download?utm_source=bulk-video-downloader&utm_medium=readme).
+  What a site gives your machine stays free, and without a key nothing is ever sent or charged.
+
+## Use it
+
+```bash
+bulk-video-downloader links.txt                                          # every link in a file
+bulk-video-downloader "https://www.youtube.com/@NASA/shorts" -n 50       # the newest 50 Shorts of a channel
+bulk-video-downloader links.csv -f mp3 -o sound                          # only the sound
+bulk-video-downloader links.csv -q 720 -w 8                              # 720p, eight at a time
+bulk-video-downloader links.csv --dry-run                                # what it would download, and the most it can cost
+cat links.txt | bulk-video-downloader -                                  # from another program
+```
+
+| Option | |
+|---|---|
+| `-o`, `--out` | The folder to save in. `videos` when left out. |
+| `-f`, `--format` | `mp4` (default), `mp3` or `m4a`. |
+| `-q`, `--quality` | `360`, `480`, `720`, `1080` (default) or `best`. |
+| `-w`, `--workers` | Videos at the same time. 4 when left out. At home, fewer is kinder to your address. |
+| `-n`, `--limit` | At most this many videos of each playlist or channel. |
+| `--max-credits` | Use at most this many API credits in this run. |
+| `--free-only` | Never use the API. |
+| `--api-first` | Use the API without trying the site first. Faster on a server you know is blocked. |
+
+## In Python
+
+```python
+from bulk_video_downloader import download
+
+links = ["https://www.youtube.com/watch?v=jNQXAC9IVRw", "https://www.youtube.com/shorts/k5Z7sFwFF7Q"]
+
+for video in download(links, out="videos", quality="720", workers=4):
+    if video.status == "done":
+        print(video.file, video.title, video.seconds, video.credits)
+    else:
+        print(video.link, video.error)
+```
+
+Results come as they are ready. `fetch(link)` does one, `expand(link)` lists the videos of a playlist or channel, and
+`links_in(text)` finds the links in any text.
+
+## On a server YouTube blocks
+
+```bash
+export SUPRSONIC_API_KEY=omk_...
+bulk-video-downloader links.csv
+```
+
+[A key](https://suprsonic.ai/get-api-key?utm_source=bulk-video-downloader&utm_medium=readme) comes with 25 free credits, enough
+for 8 videos, and needs no card.
+
+| | |
+|---|---|
+| A video its site gives your machine | nothing, the API is not asked |
+| A video through the API | 3 credits, whatever its length (up to 3 hours and 2 GB) |
+| Its sound only | 2 credits |
+| A video that does not arrive | nothing |
+
+500 credits are $9 once and do not expire: about 166 videos. 2,500 are $29: about 833
+([prices](https://suprsonic.ai/plans?utm_source=bulk-video-downloader&utm_medium=readme)).
+
+<!-- measured -->
+
+## Good to know
+
+- Through the API: YouTube, TikTok, Instagram, Facebook, X and Vimeo. Private and members-only videos, and live streams that are
+  still running, are not delivered.
+- One request at a time in your own app? [video-download-api](https://github.com/founden-bot/video-download-api) is the same
+  downloader as a small web server. Already use yt-dlp? The plugin
+  [yt-dlp-suprsonic](https://github.com/founden-bot/yt-dlp-suprsonic) leaves your command as it is.
+- Download only what you have the right to. The sites' own terms apply to you.
+- Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), and not affiliated with it. Made by
+  [Suprsonic](https://suprsonic.ai/?utm_source=bulk-video-downloader&utm_medium=readme); questions to support@suprsonic.ai or the
+  [issues](https://github.com/founden-bot/bulk-video-downloader/issues).
+
+MIT license.
