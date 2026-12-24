@@ -1,8 +1,8 @@
 # Bulk video downloader
 
-Give it a list of links, get the videos: YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, X (Twitter), Vimeo and
+Download videos in bulk from a list of URLs: YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, X (Twitter), Vimeo and
 the [other sites yt-dlp reads](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). As MP4, or the sound as MP3 or
-M4A.
+M4A. From the command line or Python.
 
 ```bash
 pip install bulk-video-downloader
