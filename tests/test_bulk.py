@@ -19,7 +19,7 @@ FREE, BLOCKED, GONE = ("https://www.youtube.com/watch?v=" + name for name in ("f
 
 
 class Api(BaseHTTPRequestHandler):
-    asked, credits = [], 100
+    asked, paid, credits = [], set(), 100
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -28,8 +28,10 @@ class Api(BaseHTTPRequestHandler):
             answer = {"success": False, "error": {"status": 402, "detail": "Insufficient credits.",
                                                   "payment_url": "https://suprsonic.ai/plans"}}
         else:
-            type(self).credits -= 3
-            answer = {"success": True, "credits_used": 3, "data": {
+            paid = body["url"] in type(self).paid
+            type(self).paid.add(body["url"])
+            type(self).credits -= 0 if paid else 3
+            answer = {"success": True, "credits_used": 0 if paid else 3, "data": {
                 "status": "done", "download_url": f"http://{self.headers['Host']}/file.mp4", "quality": "720",
                 "filesize_mb": 0.1, "title": "Through the API", "duration_seconds": 19}}
         self.send_response(200)
@@ -64,7 +66,7 @@ def api(monkeypatch):
     monkeypatch.setattr(YoutubeIE.__wrapped__ if hasattr(YoutubeIE, "__wrapped__") else YoutubeIE, "_real_extract", site)
     monkeypatch.setattr(suprsonic, "API", f"{base}/v1/video/download")
     monkeypatch.setenv("SUPRSONIC_API_KEY", "omk_test")
-    Api.asked, Api.credits = [], 100
+    Api.asked, Api.paid, Api.credits = [], set(), 100
     yield Api
     server.shutdown()
 
@@ -151,6 +153,14 @@ def test_the_command_says_when_a_file_is_missing(tmp_path):
     with pytest.raises(SystemExit, match="no such file"):
         cli.main([str(tmp_path / "nothing.txt")])
     assert engine.VIDEO_CREDITS == suprsonic.CREDITS["mp4"] and engine.AUDIO_CREDITS == suprsonic.CREDITS["m4a"]
+
+
+def test_what_came_through_the_api_is_never_called_free(api, tmp_path, capsys):
+    """A file asked for a second time is not charged again, and is still not one the site gave."""
+    assert cli.main([BLOCKED, "-o", str(tmp_path / "one")]) == 0 and "3 credits" in capsys.readouterr().out
+    assert cli.main([BLOCKED, FREE, "-o", str(tmp_path / "two")]) == 0
+    said = capsys.readouterr().out
+    assert "already paid for" in said and "(1 free, 1 through the API for 0 credits)" in said
 
 
 def test_downloads_that_start_together():

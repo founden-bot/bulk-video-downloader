@@ -13,7 +13,7 @@ LINKS = Path(__file__).with_name("links.txt")
 
 def run(out, *options):
     began = time.monotonic()
-    subprocess.run([sys.executable, "-m", "bulk_video_downloader", str(LINKS), "-o", out, "-q", "720", *options])
+    subprocess.run([sys.executable, "-m", "bulk_video_downloader", str(LINKS), "-o", out, *options])
     with open(f"{out}/report.csv", newline="") as file:
         return {row["link"]: row for row in csv.DictReader(file)}, time.monotonic() - began
 
@@ -21,7 +21,7 @@ def run(out, *options):
 def cell(row):
     if row["status"] != "done":
         return "refused: " + row["error"].partition(": ")[2][:90]
-    return f"{row['size_mb']} MB, " + (f"{row['credits']} credits" if row["credits"] != "0" else "free")
+    return f"{row['size_mb']} MB, " + ("free" if row["source"] == "site" else f"through the API, {row['credits']} credits")
 
 
 alone, first = run("alone", "--free-only")

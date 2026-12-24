@@ -145,8 +145,10 @@ def main(arguments: list[str] | None = None) -> int:
             place = f"[{number}/{len(left)}]"
             if video.status == "done":
                 done += 1
-                free += not video.credits
-                how = f"{many(video.credits, 'credit')}" if video.credits else "free"
+                free += video.source == "site"
+                # A file asked for again within the hour comes through the API once more and is not charged again.
+                how = ("free" if video.source == "site" else many(video.credits, "credit") if video.credits
+                       else "through the API, already paid for")
                 say(f"{place} {os.path.basename(video.file)}  {video.size / 1024 / 1024:.1f} MB, {how}")
             else:
                 failed += 1
