@@ -10,12 +10,13 @@ bulk-video-downloader links.csv
 ```
 
 ```
-[1/3] Me at the zoo [jNQXAC9IVRw].mp4  0.6 MB, free
-[2/3] Become a NASA Astronaut! [k5Z7sFwFF7Q].mp4  8.3 MB, free
-[3/3] Big Buck Bunny 60fps 4K [aqz-KE-bpKQ].mp4  170.9 MB, 3 credits
-
-3 videos saved in videos (2 free, 1 through the API for 3 credits), 0 not. The list is in videos/report.csv
+[1/10] Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster) [dQw4w9WgXcQ].mp4  80.5 MB, free
+[2/10] Me at the zoo [jNQXAC9IVRw].mp4  0.6 MB, 3 credits
+...
+10 videos saved in videos (3 free, 7 through the API for 21 credits), 0 not. The list is in videos/report.csv
 ```
+
+(On a cloud server. At home nearly every video comes free from its site.)
 
 - **Any list.** A text file, a CSV, JSON, or a page you saved: every link in it is taken, each once. A playlist, a channel or a
   profile gives all its videos.
@@ -86,7 +87,21 @@ for 8 videos, and needs no card.
 500 credits are $9 once and do not expire: about 166 videos. 2,500 are $29: about 833
 ([prices](https://suprsonic.ai/plans?utm_source=bulk-video-downloader&utm_medium=readme)).
 
-<!-- measured -->
+The workflow [On a server YouTube blocks](https://github.com/founden-bot/bulk-video-downloader/actions/workflows/measure.yml)
+asks for the same ten videos twice on one of GitHub's cloud machines. On 24 December 2026:
+
+| Video | From its site alone | With a key |
+|---|---|---|
+| YouTube `jNQXAC9IVRw` | Sign in to confirm you're not a bot | 0.6 MB, 3 credits |
+| YouTube `9bZkp7q19f0` (4 minutes, 1080p) | Sign in to confirm you're not a bot | 106.8 MB, 3 credits |
+| YouTube `aqz-KE-bpKQ` (10 minutes, 1080p) | Sign in to confirm you're not a bot | 279.5 MB, 3 credits |
+| YouTube `dQw4w9WgXcQ` | 80.5 MB, free | 80.5 MB, free |
+| 4 YouTube Shorts | Sign in to confirm you're not a bot | 16.0 to 37.3 MB each, 3 credits each |
+| A TikTok video | 1.5 MB, free | 1.5 MB, free |
+| An Instagram Reel | 22.2 MB, free | 22.2 MB, free |
+| **Together** | **3 of 10** | **10 of 10, 21 credits** |
+
+Alone, three other machines of theirs got the same 3 of 10 that evening.
 
 ## Good to know
 
