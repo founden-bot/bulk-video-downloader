@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bulk-video-downloader"
-version = "0.1.6"
+version = "0.1.7"
 description = "Download many videos from a list of links: YouTube, Shorts, TikTok, Instagram Reels, Facebook, X. A command and a Python function that go on where they stopped, also on servers YouTube blocks."
 readme = "README.md"
 license = "MIT"

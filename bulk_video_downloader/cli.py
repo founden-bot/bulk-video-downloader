@@ -15,7 +15,7 @@ from collections import Counter
 from . import __version__
 from .engine import AUDIO_CREDITS, FORMATS, QUALITIES, VIDEO_CREDITS, Video, download, expand, links_in
 
-KEY_PAGE = "https://suprsonic.ai/get-api-key?utm_source=bulk-video-downloader&utm_medium=cli"
+KEY_PAGE = "https://suprsonic.ai/get-api-key?utm_source={}&utm_medium=cli"
 ACCOUNT = "https://suprsonic.ai/v1/account"
 COLUMNS = ("link", "status", "file", "title", "uploader", "seconds", "resolution", "size_mb", "source", "credits", "error", "at")
 
@@ -27,7 +27,7 @@ def options(arguments: list[str] | None) -> argparse.Namespace:
                     "and the other sites yt-dlp reads. Run the same command again and it goes on where it stopped.",
         epilog="On a server these sites block, set SUPRSONIC_API_KEY: the videos they refuse then come through Suprsonic's "
                f"API ({VIDEO_CREDITS} credits a video, {AUDIO_CREDITS} for its sound, nothing for one that does not arrive). "
-               f"A key comes with 25 free credits: {KEY_PAGE}")
+               f"A key comes with 25 free credits: {KEY_PAGE.format('bulk-video-downloader')}")
     parser.add_argument("source", nargs="+", metavar="LINKS",
                         help="a file with links in it (text, CSV, JSON), a link, a playlist or a channel, or - for standard input")
     parser.add_argument("-o", "--out", default="videos", help="the folder to save in (videos)")
@@ -119,7 +119,10 @@ def many(count: int, word: str) -> str:
     return f"{count:,} {word}{'' if count == 1 else 's'}"
 
 
-def main(arguments: list[str] | None = None) -> int:
+def main(arguments: list[str] | None = None, *, via: str = "",
+         with_key: str = "Then export SUPRSONIC_API_KEY=... and run the same command again. It goes on with these.") -> int:
+    """The command. A tool built on it says with `via` who it is ("name/version") and with `with_key` how a key is given
+    to it, for the message about videos that only came with one."""
     told = options(arguments)
     say = lambda line="": print(line, flush=True)  # noqa: E731
     links: list[str] = []
@@ -159,7 +162,7 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         for number, video in enumerate(download(
                 left, told.out, told.format, told.quality, workers=told.workers, max_credits=told.max_credits,
-                use_api=not told.free_only, api_first=told.api_first), 1):
+                use_api=not told.free_only, api_first=told.api_first, via=via), 1):
             report.add(video)
             credits += video.credits
             place = f"[{number}/{len(left)}]"
@@ -185,11 +188,11 @@ def main(arguments: list[str] | None = None) -> int:
 
     say(f"\n{many(done, 'video')} saved in {told.out} ({free:,} free, {done - free:,} through the API for "
         f"{many(credits, 'credit')}), {failed:,} not. The list is in {report.path}")
-    wall(at_wall, price, told, say)
+    wall(at_wall, price, told, say, KEY_PAGE.format(via.partition("/")[0] or "bulk-video-downloader"), with_key)
     return 0 if not failed else 1
 
 
-def wall(videos: list[Video], price: int, told: argparse.Namespace, say) -> None:
+def wall(videos: list[Video], price: int, told: argparse.Namespace, say, key_page: str, with_key: str) -> None:
     """What to do about the videos their sites kept from this machine: one message for all of them."""
     if not videos:
         return
@@ -201,8 +204,7 @@ def wall(videos: list[Video], price: int, told: argparse.Namespace, say) -> None
         say(f"  {count:,} x {words[:160]}")
     if "no_key" in reasons:
         say(f"\nYouTube and other sites turn most servers away like this. Suprsonic's API fetches such videos from elsewhere, for\n"
-            f"at most {need} here: one that does not arrive costs nothing. A key comes with 25 free credits:\n  {KEY_PAGE}\n"
-            "Then export SUPRSONIC_API_KEY=... and run the same command again. It goes on with these.")
+            f"at most {need} here: one that does not arrive costs nothing. A key comes with 25 free credits:\n  {key_page}\n{with_key}")
     elif "no_credits" in reasons:
         # The API's refusal knows one call and offers the smallest pack; the account knows what this whole list needs.
         offer = (account(len(videos) * price).get("need") or {}).get("offer") or {}

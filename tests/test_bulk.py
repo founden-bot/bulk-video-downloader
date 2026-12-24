@@ -171,6 +171,15 @@ def test_the_refusals_own_link_is_shown_when_the_account_does_not_answer(api, tm
     assert cli.main([BLOCKED, "-o", str(tmp_path)]) == 1 and "https://suprsonic.ai/plans" in capsys.readouterr().out
 
 
+def test_a_tool_built_on_it_says_who_it_is_and_how_a_key_is_given(api, tmp_path, capsys, monkeypatch):
+    assert cli.main([BLOCKED, "-o", str(tmp_path)], via="some-tool/2.0") == 0
+    assert api.asked[0]["agent"].startswith("some-tool/2.0")
+    monkeypatch.delenv("SUPRSONIC_API_KEY")
+    assert cli.main([GONE, "-o", str(tmp_path / "two")], via="some-tool/2.0", with_key="Paste it below.") == 1
+    said = capsys.readouterr().out
+    assert "utm_source=some-tool&" in said and "Paste it below." in said and "export SUPRSONIC" not in said
+
+
 def test_a_dry_run_saves_nothing(api, tmp_path, capsys, monkeypatch):
     assert cli.main([FREE, BLOCKED, "-o", str(tmp_path / "out"), "--dry-run"]) == 0
     said = capsys.readouterr().out

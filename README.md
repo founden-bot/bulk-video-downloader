@@ -76,6 +76,13 @@ npx skills add founden-bot/bulk-video-downloader
 Then ask for what you want: "download the last 20 Shorts of @NASA as MP3". Or without the skill, name the command:
 `uvx bulk-video-downloader`, which needs no installation.
 
+## In Google Colab, Kaggle or GitHub Actions
+
+- A notebook to fill in and run, with Google Drive:
+  [video-downloader-colab](https://github.com/founden-bot/video-downloader-colab).
+- A step for a workflow, which can also fetch each new video of a channel once a day:
+  [download-video-action](https://github.com/founden-bot/download-video-action).
+
 ## On a server YouTube blocks
 
 ```bash

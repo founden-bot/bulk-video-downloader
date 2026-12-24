@@ -1,0 +1,65 @@
+name: The GitHub Action
+
+# founden-bot/download-video-action runs this downloader inside a workflow. Its own repository holds no workflow, so it
+# is run here, on each kind of machine GitHub has.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  alone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - id: videos
+        uses: founden-bot/download-video-action@v1
+        with:
+          links: |
+            https://www.tiktok.com/@scout2015/video/6718335390845095173
+            https://www.youtube.com/watch?v=jNQXAC9IVRw
+          quality: 360
+      - run: |
+          echo "$FILES"
+          test "$COUNT" -ge 1
+          test -s "$FILE"
+        env:
+          FILES: ${{ steps.videos.outputs.files }}
+          FILE: ${{ fromJSON(steps.videos.outputs.files)[0] }}
+          COUNT: ${{ steps.videos.outputs.count }}
+
+  with-a-key:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - id: first
+        uses: founden-bot/download-video-action@v1
+        with:
+          links: https://www.youtube.com/watch?v=jNQXAC9IVRw
+          format: mp3
+          archive: downloaded.txt
+          max-credits: 2
+          strict: true
+          api-key: ${{ secrets.SUPRSONIC_API_KEY }}
+      - id: again
+        uses: founden-bot/download-video-action@v1
+        with:
+          links: https://www.youtube.com/watch?v=jNQXAC9IVRw
+          format: mp3
+          archive: downloaded.txt
+          max-credits: 0
+          api-key: ${{ secrets.SUPRSONIC_API_KEY }}
+      - shell: bash
+        run: |
+          test "$FIRST" = 1
+          test "$AGAIN" = 0
+          ls -l videos
+        env:
+          FIRST: ${{ steps.first.outputs.count }}
+          AGAIN: ${{ steps.again.outputs.count }}
