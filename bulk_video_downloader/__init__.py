@@ -23,6 +23,6 @@ from .engine import (
     links_in,
 )
 
-__version__ = "0.1.7"
+__version__ = "0.1.8"
 __all__ = ["AUDIO_CREDITS", "FORMATS", "QUALITIES", "VIDEO_CREDITS", "Budget", "Video", "download", "expand", "fetch",
            "links_in", "__version__"]
