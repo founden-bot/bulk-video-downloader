@@ -26,7 +26,8 @@ bulk-video-downloader links.csv
 - **Also on a server.** YouTube, and at times TikTok and Instagram, turn away the addresses of cloud servers ("Sign in to confirm
   you're not a bot"). With a key, the videos they refuse come through
   [Suprsonic's video download API](https://suprsonic.ai/apis/video-download?utm_source=bulk-video-downloader&utm_medium=readme).
-  What a site gives your machine stays free, and without a key nothing is ever sent or charged.
+  What a site gives your machine stays free, and without a key nothing is ever sent or charged. Whether one of the usual free
+  fixes helps on a server is [tested every Monday](https://github.com/founden-bot/yt-dlp-fixes-tested).
 
 ## Use it
 
