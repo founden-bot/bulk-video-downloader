@@ -11,6 +11,13 @@ from dataclasses import dataclass, field
 
 import yt_dlp
 from yt_dlp.extractor import gen_extractor_classes
+from yt_dlp.globals import all_plugins_loaded
+from yt_dlp.plugins import load_all_plugins
+
+# yt-dlp loads its plugins inside the first downloader made and without a lock, so two that start together would load them
+# twice. Here they are loaded before any thread runs.
+if not all_plugins_loaded.value:
+    load_all_plugins()
 
 FORMATS = ("mp4", "mp3", "m4a")
 QUALITIES = ("360", "480", "720", "1080", "best")

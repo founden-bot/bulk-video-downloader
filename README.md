@@ -90,8 +90,8 @@ for 8 videos, and needs no card.
 
 ## Good to know
 
-- Through the API: YouTube, TikTok, Instagram, Facebook, X and Vimeo. Private and members-only videos, and live streams that are
-  still running, are not delivered.
+- Through the API: YouTube, TikTok, Instagram, Facebook, X and Vimeo. Private and members-only videos, live streams that are still
+  running, and the Vimeo videos shown only to people who pass a check on its page, are not delivered.
 - One request at a time in your own app? [video-download-api](https://github.com/founden-bot/video-download-api) is the same
   downloader as a small web server. Already use yt-dlp? The plugin
   [yt-dlp-suprsonic](https://github.com/founden-bot/yt-dlp-suprsonic) leaves your command as it is.

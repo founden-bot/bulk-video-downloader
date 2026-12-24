@@ -2,6 +2,8 @@
 
 import csv
 import json
+import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -9,11 +11,8 @@ import pytest
 import yt_dlp
 from bulk_video_downloader import Budget, cli, download, engine, expand, fetch, links_in
 from yt_dlp.extractor.youtube import YoutubeIE
-from yt_dlp.plugins import load_all_plugins
 from yt_dlp.utils import ExtractorError
-
-load_all_plugins()
-from yt_dlp_plugins.extractor import suprsonic  # noqa: E402
+from yt_dlp_plugins.extractor import suprsonic
 
 FILE = b"0" * 4096
 FREE, BLOCKED, GONE = ("https://www.youtube.com/watch?v=" + name for name in ("freefreefre", "blockedblock"[:11], "gonegonegon"))
@@ -152,3 +151,27 @@ def test_the_command_says_when_a_file_is_missing(tmp_path):
     with pytest.raises(SystemExit, match="no such file"):
         cli.main([str(tmp_path / "nothing.txt")])
     assert engine.VIDEO_CREDITS == suprsonic.CREDITS["mp4"] and engine.AUDIO_CREDITS == suprsonic.CREDITS["m4a"]
+
+
+def test_downloads_that_start_together():
+    """Every site keeps its own reader when several downloads are the first thing a program does, at the same moment."""
+    program = """
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+import yt_dlp, bulk_video_downloader
+LINKS = {"https://www.youtube.com/watch?v=jNQXAC9IVRw": "Youtube", "https://www.tiktok.com/@a/video/6718335390845095173": "TikTok",
+         "https://x.com/a/status/1845442658397049011": "Twitter", "https://vimeo.com/76979871": "Vimeo",
+         "https://www.facebook.com/facebook/videos/10153231379946729/": "Facebook", "https://www.instagram.com/reel/Dgp13DsOpLr/": "Instagram"}
+together = Barrier(len(LINKS))
+
+def reader(link):
+    together.wait()
+    with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
+        key = next(key for key, ie in ydl._ies.items() if ie.suitable(link))
+        return ydl.get_info_extractor(key).IE_NAME.lower()
+
+with ThreadPoolExecutor(len(LINKS)) as pool:
+    print(all(name == f"{site.lower()}+suprsonic" for name, site in zip(pool.map(reader, LINKS), LINKS.values())))
+"""
+    runs = [subprocess.Popen([sys.executable, "-c", program], stdout=subprocess.PIPE, text=True) for _ in range(3)]
+    assert [run.communicate(timeout=60)[0].strip() for run in runs] == ["True"] * 3
