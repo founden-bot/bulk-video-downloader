@@ -19,7 +19,7 @@ FREE, BLOCKED, GONE = ("https://www.youtube.com/watch?v=" + name for name in ("f
 
 
 class Api(BaseHTTPRequestHandler):
-    asked, paid, credits = [], set(), 100
+    asked, paid, credits, jobs, offer = [], set(), 100, [], None
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -39,6 +39,13 @@ class Api(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(answer).encode())
 
     def do_GET(self):
+        if self.path.startswith("/v1/account"):
+            type(self).jobs.append(int(self.path.split("need=")[1]))
+            need = {"credits": self.jobs[-1], "enough": False, "short": self.jobs[-1], "offer": self.offer}
+            answer = json.dumps({"success": True, "data": {"credits": self.credits, **({"need": need} if self.offer else {})}})
+            self.send_response(200 if self.headers["Authorization"] == "Bearer omk_test" else 401)
+            self.end_headers()
+            return self.wfile.write(answer.encode())
         self.send_response(200)
         self.send_header("Content-Length", str(len(FILE)))
         self.end_headers()
@@ -66,7 +73,8 @@ def api(monkeypatch):
     monkeypatch.setattr(YoutubeIE.__wrapped__ if hasattr(YoutubeIE, "__wrapped__") else YoutubeIE, "_real_extract", site)
     monkeypatch.setattr(suprsonic, "API", f"{base}/v1/video/download")
     monkeypatch.setenv("SUPRSONIC_API_KEY", "omk_test")
-    Api.asked, Api.paid, Api.credits = [], set(), 100
+    monkeypatch.setattr(cli, "ACCOUNT", f"{base}/v1/account")
+    Api.asked, Api.paid, Api.credits, Api.jobs, Api.offer = [], set(), 100, [], None
     yield Api
     server.shutdown()
 
@@ -144,9 +152,32 @@ def test_a_second_run_goes_on_where_the_first_stopped(api, tmp_path, capsys):
     assert rows[FREE]["source"] == "site" and rows[BLOCKED]["credits"] == "3"
 
 
-def test_a_dry_run_saves_nothing(api, tmp_path, capsys):
+def test_an_empty_account_is_offered_what_the_whole_list_needs(api, tmp_path, capsys):
+    """The refusal of one call offers the smallest pack; the list may need a larger one."""
+    api.credits, api.offer = 0, {"price_usd": 29, "credits": 2500, "covers": True, "url": "https://suprsonic.ai/pay/a"}
+    links = [f"https://www.youtube.com/watch?v=blocked{number:04}" for number in range(4)]
+    assert cli.main([*links, "-o", str(tmp_path / "one")]) == 1
+    said = capsys.readouterr().out
+    assert api.jobs == [12] and "https://suprsonic.ai/pay/a" in said and "https://suprsonic.ai/plans" not in said
+    assert "$29 buys 2,500 credits once, with no subscription, enough for all of these:" in said
+    api.offer["covers"] = False
+    assert cli.main([*links, "-o", str(tmp_path / "two")]) == 1
+    assert "enough for all" not in capsys.readouterr().out
+
+
+def test_the_refusals_own_link_is_shown_when_the_account_does_not_answer(api, tmp_path, capsys, monkeypatch):
+    api.credits = 0
+    monkeypatch.setattr(cli, "ACCOUNT", "http://127.0.0.1:1/v1/account")
+    assert cli.main([BLOCKED, "-o", str(tmp_path)]) == 1 and "https://suprsonic.ai/plans" in capsys.readouterr().out
+
+
+def test_a_dry_run_saves_nothing(api, tmp_path, capsys, monkeypatch):
     assert cli.main([FREE, BLOCKED, "-o", str(tmp_path / "out"), "--dry-run"]) == 0
-    assert "At most 6 credits" in capsys.readouterr().out and not (tmp_path / "out").exists() and not api.asked
+    said = capsys.readouterr().out
+    assert "At most 6 credits" in said and "your account has 100." in said
+    assert not (tmp_path / "out").exists() and not api.asked
+    monkeypatch.delenv("SUPRSONIC_API_KEY")
+    assert cli.main([FREE, "--dry-run"]) == 0 and "your account" not in capsys.readouterr().out and len(api.jobs) == 1
 
 
 def test_the_command_says_when_a_file_is_missing(tmp_path):

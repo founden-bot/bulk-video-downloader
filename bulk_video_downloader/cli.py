@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
 import re
 import sys
 import time
+import urllib.request
 from collections import Counter
 
 from . import __version__
 from .engine import AUDIO_CREDITS, FORMATS, QUALITIES, VIDEO_CREDITS, Video, download, expand, links_in
 
 KEY_PAGE = "https://suprsonic.ai/get-api-key?utm_source=bulk-video-downloader&utm_medium=cli"
+ACCOUNT = "https://suprsonic.ai/v1/account"
 COLUMNS = ("link", "status", "file", "title", "uploader", "seconds", "resolution", "size_mb", "source", "credits", "error", "at")
 
 
@@ -97,6 +100,21 @@ class Report:
         os.replace(self.path + ".new", self.path)
 
 
+def account(credits: int) -> dict:
+    """What the key's account holds, and the one purchase that covers this many credits. A free request that changes
+    nothing; empty without a key, or when the answer does not come."""
+    key = (os.environ.get("SUPRSONIC_API_KEY") or "").strip()
+    if not key:
+        return {}
+    ask = urllib.request.Request(f"{ACCOUNT}?need={credits}", headers={
+        "Authorization": f"Bearer {key}", "User-Agent": f"bulk-video-downloader/{__version__}"})
+    try:
+        with urllib.request.urlopen(ask, timeout=20) as answer:
+            return json.load(answer).get("data") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def many(count: int, word: str) -> str:
     return f"{count:,} {word}{'' if count == 1 else 's'}"
 
@@ -126,8 +144,10 @@ def main(arguments: list[str] | None = None) -> int:
     if told.dry_run:
         for link in videos:
             say(link)
+        held = {} if told.free_only else account(len(videos) * price)
         say(f"\n{many(len(videos), 'video')}. Each one its site gives to this machine is free. At most "
-            f"{many(len(videos) * price, 'credit')} if every one has to come through the API.")
+            f"{many(len(videos) * price, 'credit')} if every one has to come through the API"
+            + (f"; your account has {held['credits']:,}." if "credits" in held else "."))
         return 0
 
     os.makedirs(told.out, exist_ok=True)
@@ -184,8 +204,16 @@ def wall(videos: list[Video], price: int, told: argparse.Namespace, say) -> None
             f"at most {need} here: one that does not arrive costs nothing. A key comes with 25 free credits:\n  {KEY_PAGE}\n"
             "Then export SUPRSONIC_API_KEY=... and run the same command again. It goes on with these.")
     elif "no_credits" in reasons:
-        say(f"\nYour Suprsonic credits are used up. These need at most {need}. Add credits, then run the same command again,\n"
-            f"and it goes on with these:\n  {link}")
+        # The API's refusal knows one call and offers the smallest pack; the account knows what this whole list needs.
+        offer = (account(len(videos) * price).get("need") or {}).get("offer") or {}
+        if offer.get("url"):
+            step = (f"${offer['price_usd']} buys {offer['credits']:,} credits once, with no subscription"
+                    f"{', enough for all of these' if offer.get('covers') else ''}:")
+            link = offer["url"]
+        else:
+            step = "Add credits here:"
+        say(f"\nYour Suprsonic credits are used up. These need at most {need}.\n{step}\n  {link}\n"
+            "Then run the same command again, and it goes on with these.")
     else:
         say(f"\nThis run may use {many(told.max_credits or 0, 'credit')}, and these need at most {need} more. Run the same command\n"
             "again with a higher --max-credits, and it goes on with these.")
