@@ -97,7 +97,7 @@ for 8 videos, and needs no card.
 | | |
 |---|---|
 | A video its site gives your machine | nothing, the API is not asked |
-| A video through the API | 3 credits, whatever its length (up to 3 hours and 2 GB) |
+| A video through the API | 3 credits, whatever its length (up to 12 hours and 2 GB) |
 | Its sound only | 2 credits |
 | A video that does not arrive | nothing |
 
