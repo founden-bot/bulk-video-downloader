@@ -101,8 +101,12 @@ for 8 videos, and needs no card.
 | Its sound only | 2 credits |
 | A video that does not arrive | nothing |
 
-500 credits are $9 once and do not expire: about 166 videos. 2,500 are $29: about 833
-([prices](https://suprsonic.ai/plans?utm_source=bulk-video-downloader&utm_medium=readme)).
+500 credits are $9 once (~166 videos) and do not expire, 2,500 credits are $29 (~833 videos), and the
+[Pro Annual Pass](https://suprsonic.ai/get-api-key?buy_pack=annual_pro_290&utm_source=bulk-video-downloader&utm_medium=readme) is $290 once
+for 24,000 non-expiring credits (+17% bonus, ~8,000 videos, saving $58 vs 12 months of Pro)
+([prices](https://suprsonic.ai/plans?utm_source=bulk-video-downloader&utm_medium=readme)). Try live without signing up in the
+[Suprsonic API Playground](https://suprsonic.ai/playground?utm_source=bulk-video-downloader&utm_medium=readme) or read
+[Developer Briefs](https://suprsonic.ai/briefs?utm_source=bulk-video-downloader&utm_medium=readme).
 
 The workflow [On a server YouTube blocks](https://github.com/founden-bot/bulk-video-downloader/actions/workflows/measure.yml)
 asks for the same ten videos twice on one of GitHub's cloud machines. On 24 December 2026:
@@ -129,6 +133,7 @@ Alone, three other machines of theirs got the same 3 of 10 that evening.
 - One request at a time in your own app? [video-download-api](https://github.com/founden-bot/video-download-api) is the same
   downloader as a small web server. Already use yt-dlp? The plugin
   [yt-dlp-suprsonic](https://github.com/founden-bot/yt-dlp-suprsonic) leaves your command as it is.
+- Prefer no-code in the browser? Bulk-download [Instagram Reels](https://suprsonic.ai/instagram-reels-downloader?utm_source=bulk-video-downloader&utm_medium=readme), transcribe [Instagram Reels](https://suprsonic.ai/instagram-transcript?utm_source=bulk-video-downloader&utm_medium=readme), or reverse-engineer competitor TikTok, Reels & YouTube ads into hooks, scripts, pacing, and scenes at [suprsonic.ai/ad-breakdown](https://suprsonic.ai/ad-breakdown?utm_source=bulk-video-downloader&utm_medium=readme) (`npx video-ad-breakdown`).
 - Download only what you have the right to. The sites' own terms apply to you.
 - Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), and not affiliated with it. Made by
   [Suprsonic](https://suprsonic.ai/?utm_source=bulk-video-downloader&utm_medium=readme); questions to support@suprsonic.ai or the
