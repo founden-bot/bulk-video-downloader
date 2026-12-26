@@ -19,6 +19,11 @@ from yt_dlp.plugins import load_all_plugins
 if not all_plugins_loaded.value:
     load_all_plugins()
 
+# The plugin's own sign-in, and the key it keeps on this machine for every tool of Suprsonic's.
+from yt_dlp_plugins.extractor.suprsonic import Unreachable as NotSignedIn  # noqa: E402
+from yt_dlp_plugins.extractor.suprsonic import at_a_terminal, saved_key  # noqa: E402
+from yt_dlp_plugins.extractor.suprsonic import sign_in as _sign_in  # noqa: E402
+
 FORMATS = ("mp4", "mp3", "m4a")
 QUALITIES = ("360", "480", "720", "1080", "best")
 # What one file costs through the API. A file the site gives this machine costs nothing.
@@ -73,6 +78,12 @@ class Budget:
         with self._lock:
             self._held -= held
             self.spent += spent
+
+
+def sign_in(program: str, say: Callable[[str], None]) -> str:
+    """Show the person at this terminal a link that gives this machine a key, and wait for it. Raises NotSignedIn."""
+    with yt_dlp.YoutubeDL({"logger": _Quiet()}) as ydl:
+        return _sign_in(ydl, program, say)
 
 
 def links_in(text: str) -> list[str]:
@@ -183,7 +194,7 @@ def fetch(
 
     format     "mp4", or its sound alone as "mp3" or "m4a"
     quality    the most lines it may have: "360", "480", "720", "1080", or "best"
-    api_key    a Suprsonic key; SUPRSONIC_API_KEY when left out
+    api_key    a Suprsonic key; when left out, SUPRSONIC_API_KEY or the key a sign-in left on this machine
     use_api    False never asks the API, so nothing can cost credits
     api_first  True asks the API without trying the site first: faster where the site always refuses this machine
     """

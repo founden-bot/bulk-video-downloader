@@ -86,6 +86,9 @@ Then ask for what you want: "download the last 20 Shorts of @NASA as MP3". Or wi
 
 ## On a server YouTube blocks
 
+In a terminal there is nothing to set up. When a site keeps videos from your machine, the program says how many and shows a link: open
+it on any device, allow it, and those videos follow. The key is then kept on the machine. In a script or CI, set one you made by hand:
+
 ```bash
 export SUPRSONIC_API_KEY=omk_...
 bulk-video-downloader links.csv

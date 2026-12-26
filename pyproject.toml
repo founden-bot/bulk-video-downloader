@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bulk-video-downloader"
-version = "0.1.8"
+version = "0.1.11"
 description = "Download many videos from a list of links: YouTube, Shorts, TikTok, Instagram Reels, Facebook, X. A command and a Python function that go on where they stopped, also on servers YouTube blocks."
 readme = "README.md"
 license = "MIT"
@@ -20,7 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "yt-dlp[default,deno]>=2026.6.9",
-    "yt-dlp-suprsonic>=0.1.6",
+    "yt-dlp-suprsonic>=0.2.1",
     "imageio-ffmpeg>=0.6",
 ]
 

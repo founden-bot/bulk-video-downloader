@@ -13,7 +13,10 @@ import urllib.request
 from collections import Counter
 
 from . import __version__
-from .engine import AUDIO_CREDITS, FORMATS, QUALITIES, VIDEO_CREDITS, Video, download, expand, links_in
+from .engine import (
+    AUDIO_CREDITS, FORMATS, QUALITIES, VIDEO_CREDITS, NotSignedIn, Video, at_a_terminal, download, expand, links_in, saved_key,
+    sign_in,
+)
 
 KEY_PAGE = "https://suprsonic.ai/get-api-key?utm_source={}&utm_medium=cli"
 ACCOUNT = "https://suprsonic.ai/v1/account"
@@ -25,8 +28,9 @@ def options(arguments: list[str] | None) -> argparse.Namespace:
         prog="bulk-video-downloader",
         description="Download every video of a list of links: YouTube, Shorts, TikTok, Instagram Reels, Facebook, X, Vimeo "
                     "and the other sites yt-dlp reads. Run the same command again and it goes on where it stopped.",
-        epilog="On a server these sites block, set SUPRSONIC_API_KEY: the videos they refuse then come through Suprsonic's "
+        epilog="The videos these sites refuse, as they refuse most servers, can come through Suprsonic's "
                f"API ({VIDEO_CREDITS} credits a video, {AUDIO_CREDITS} for its sound, nothing for one that does not arrive). "
+               "In a terminal it asks you to sign in when it comes to that; elsewhere set SUPRSONIC_API_KEY. "
                f"A key comes with 25 free credits: {KEY_PAGE.format('bulk-video-downloader')}")
     parser.add_argument("source", nargs="+", metavar="LINKS",
                         help="a file with links in it (text, CSV, JSON), a link, a playlist or a channel, or - for standard input")
@@ -103,7 +107,7 @@ class Report:
 def account(credits: int) -> dict:
     """What the key's account holds, and the one purchase that covers this many credits. A free request that changes
     nothing; empty without a key, or when the answer does not come."""
-    key = (os.environ.get("SUPRSONIC_API_KEY") or "").strip()
+    key = (os.environ.get("SUPRSONIC_API_KEY") or "").strip() or saved_key()
     if not key:
         return {}
     ask = urllib.request.Request(f"{ACCOUNT}?need={credits}", headers={
@@ -159,37 +163,58 @@ def main(arguments: list[str] | None = None, *, via: str = "",
     if len(left) < len(videos):
         say(f"{many(len(videos) - len(left), 'video')} already in {told.out}, {len(left):,} to go")
     done, failed, free, credits, at_wall = 0, 0, 0, 0, []
+    program = via.partition("/")[0] or "bulk-video-downloader"
     try:
-        for number, video in enumerate(download(
-                left, told.out, told.format, told.quality, workers=told.workers, max_credits=told.max_credits,
-                use_api=not told.free_only, api_first=told.api_first, via=via), 1):
-            report.add(video)
-            credits += video.credits
-            place = f"[{number}/{len(left)}]"
-            if video.status == "done":
-                done += 1
-                free += video.source == "site"
-                # A file asked for again within the hour comes through the API once more and is not charged again.
-                how = ("free" if video.source == "site" else many(video.credits, "credit") if video.credits
-                       else "through the API, already paid for")
-                say(f"{place} {os.path.basename(video.file)}  {video.size / 1024 / 1024:.1f} MB, {how}")
-            else:
-                failed += 1
-                if video.reason in ("no_key", "no_credits", "limit"):
+        while left:
+            at_wall = []
+            for number, video in enumerate(download(
+                    left, told.out, told.format, told.quality, workers=told.workers,
+                    max_credits=told.max_credits, use_api=not told.free_only, api_first=told.api_first, via=via), 1):
+                report.add(video)
+                credits += video.credits
+                place = f"[{number}/{len(left)}]"
+                if video.status == "done":
+                    done += 1
+                    free += video.source == "site"
+                    # A file asked for again within the hour comes through the API once more and is not charged again.
+                    how = ("free" if video.source == "site" else many(video.credits, "credit") if video.credits
+                           else "through the API, already paid for")
+                    say(f"{place} {os.path.basename(video.file)}  {video.size / 1024 / 1024:.1f} MB, {how}")
+                elif video.reason in ("no_key", "no_credits", "limit"):
                     at_wall.append(video)
                     say(f"{place} not given by its site: {video.link}")
                 else:
+                    failed += 1
                     say(f"{place} failed: {video.link}  {video.error[:300]}")
+            if not any(video.reason == "no_key" for video in at_wall) or not at_a_terminal():
+                break
+            refusals(at_wall, say)
+            say(f"\nSuprsonic can fetch {'it' if len(at_wall) == 1 else 'them'} from elsewhere, for at most "
+                f"{many(len(at_wall) * price, 'credit')}: one that does not arrive costs nothing. It needs you to sign in once.")
+            try:
+                sign_in(program, say)
+            except NotSignedIn as error:
+                say(str(error))
+                break
+            say()
+            left = [video.link for video in at_wall]
     except KeyboardInterrupt:
         say("\nStopped. Run the same command again to go on.")
         return 130
     finally:
         report.close()
 
+    failed += len(at_wall)
     say(f"\n{many(done, 'video')} saved in {told.out} ({free:,} free, {done - free:,} through the API for "
         f"{many(credits, 'credit')}), {failed:,} not. The list is in {report.path}")
-    wall(at_wall, price, told, say, KEY_PAGE.format(via.partition("/")[0] or "bulk-video-downloader"), with_key)
+    wall(at_wall, price, told, say, KEY_PAGE.format(program), with_key)
     return 0 if not failed else 1
+
+
+def refusals(videos: list[Video], say) -> None:
+    say(f"\nWhat their sites said of {many(len(videos), 'video')}:")
+    for words, count in Counter(re.sub(r"^\S+: ", "", video.error).rstrip(".") for video in videos).most_common(5):
+        say(f"  {count:,} x {words[:160]}")
 
 
 def wall(videos: list[Video], price: int, told: argparse.Namespace, say, key_page: str, with_key: str) -> None:
@@ -199,9 +224,7 @@ def wall(videos: list[Video], price: int, told: argparse.Namespace, say, key_pag
     need = many(len(videos) * price, "credit")
     reasons = {video.reason for video in videos}
     link = next((video.help_link for video in videos if video.reason == "no_credits" and video.help_link), "")
-    say(f"\nWhat their sites said of {many(len(videos), 'video')}:")
-    for words, count in Counter(re.sub(r"^\S+: ", "", video.error).rstrip(".") for video in videos).most_common(5):
-        say(f"  {count:,} x {words[:160]}")
+    refusals(videos, say)
     if "no_key" in reasons:
         say(f"\nYouTube and other sites turn most servers away like this. Suprsonic's API fetches such videos from elsewhere, for\n"
             f"at most {need} here: one that does not arrive costs nothing. A key comes with 25 free credits:\n  {key_page}\n{with_key}")
