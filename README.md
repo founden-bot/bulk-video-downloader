@@ -83,6 +83,8 @@ Then ask for what you want: "download the last 20 Shorts of @NASA as MP3". Or wi
   [video-downloader-colab](https://github.com/founden-bot/video-downloader-colab).
 - A step for a workflow, which can also fetch each new video of a channel once a day:
   [download-video-action](https://github.com/founden-bot/download-video-action).
+- For a playlist that belongs in cloud storage, [archive directly to S3 or R2](https://github.com/founden-bot/youtube-to-s3#github-actions).
+  Preview the missing files and credit cost before the first upload.
 
 ## On a server YouTube blocks
 
