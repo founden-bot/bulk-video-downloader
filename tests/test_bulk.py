@@ -25,8 +25,8 @@ class Api(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         type(self).asked.append({**body, "agent": self.headers["User-Agent"]})
         if type(self).credits < 3:
-            answer = {"success": False, "error": {"status": 402, "detail": "Insufficient credits.",
-                                                  "payment_url": "https://suprsonic.ai/plans"}}
+            answer = {"success": False, "error": {"status": 402, "detail": "Confirm owner@example.test.",
+                                                  "payment_url": "https://suprsonic.ai/api/subscription/pack-pay/PRIVATE"}}
         else:
             paid = body["url"] in type(self).paid
             type(self).paid.add(body["url"])
@@ -154,11 +154,14 @@ def test_a_second_run_goes_on_where_the_first_stopped(api, tmp_path, capsys):
 
 def test_an_empty_account_is_offered_what_the_whole_list_needs(api, tmp_path, capsys):
     """The refusal of one call offers the smallest pack; the list may need a larger one."""
-    api.credits, api.offer = 0, {"price_usd": 29, "credits": 2500, "covers": True, "url": "https://suprsonic.ai/pay/a"}
+    api.credits, api.offer = 0, {"kind": "credit_pack", "id": "dev_29", "price_usd": 29, "recurring": False,
+                                "credits": 2500, "covers": True, "url": "https://suprsonic.ai/pay/a"}
     links = [f"https://www.youtube.com/watch?v=blocked{number:04}" for number in range(4)]
     assert cli.main([*links, "-o", str(tmp_path / "one")]) == 1
     said = capsys.readouterr().out
-    assert api.jobs == [12] and "https://suprsonic.ai/pay/a" in said and "https://suprsonic.ai/plans" not in said
+    assert api.jobs == [12] and "buy_pack=dev_29" in said
+    text = said + (tmp_path / "one" / "report.csv").read_text()
+    assert "PRIVATE" not in text and "owner@example.test" not in text and "https://suprsonic.ai/pay/a" not in text
     assert "$29 buys 2,500 credits once, with no subscription, enough for all of these:" in said
     api.offer["covers"] = False
     assert cli.main([*links, "-o", str(tmp_path / "two")]) == 1
@@ -187,6 +190,25 @@ def test_a_dry_run_saves_nothing(api, tmp_path, capsys, monkeypatch):
     assert not (tmp_path / "out").exists() and not api.asked
     monkeypatch.delenv("SUPRSONIC_API_KEY")
     assert cli.main([FREE, "--dry-run"]) == 0 and "your account" not in capsys.readouterr().out and len(api.jobs) == 1
+
+
+def test_preview_only_prices_the_unsaved_files_and_keeps_sign_in_private(api, tmp_path, capsys, monkeypatch):
+    out = tmp_path / "out"
+    assert cli.main([FREE, "-o", str(out)]) == 0
+    capsys.readouterr()
+    api.credits, api.offer = 1, {"kind": "credit_pack", "id": "starter_500", "price_usd": 9, "recurring": False,
+                                "credits": 500, "covers": True, "url": "https://suprsonic.ai/pay/PRIVATE"}
+    args = [FREE, BLOCKED, "-o", str(out), "--dry-run"]
+    before = (out / "report.csv").read_bytes()
+    assert cli.main(args) == 0
+    said = capsys.readouterr().out
+    assert api.jobs == [3] and "1 video already in" in said and "At most 3 credits" in said
+    assert "buy_pack=starter_500" in said and "PRIVATE" not in said and "PRIVATE" not in str(cli.account(3))
+    monkeypatch.setattr(cli, "_owner_output", lambda: True)
+    assert cli.main(args) == 0 and "https://suprsonic.ai/pay/PRIVATE" in capsys.readouterr().out
+    assert cli.main(args + ["--max-credits", "2"]) == 0 and "PRIVATE" not in capsys.readouterr().out
+    assert cli.main(args + ["--free-only"]) == 0 and "No API credits needed" in capsys.readouterr().out
+    assert (out / "report.csv").read_bytes() == before and not api.asked
 
 
 def test_the_command_says_when_a_file_is_missing(tmp_path):

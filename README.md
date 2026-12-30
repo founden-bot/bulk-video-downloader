@@ -40,6 +40,11 @@ bulk-video-downloader links.csv --dry-run                                # what 
 cat links.txt | bulk-video-downloader -                                  # from another program
 ```
 
+Use the same output folder and format with `--dry-run` to price only the files still missing. A free preview reads
+your balance if you have a key. When the remaining files could cost more than you have, it can show a one-time pack
+that covers the difference. You may need fewer credits if some files come straight from the site.
+Review the price in your browser and run the original command to continue. Shared logs use a public sign-in link.
+
 | Option | |
 |---|---|
 | `-o`, `--out` | The folder to save in. `videos` when left out. |

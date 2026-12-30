@@ -17,6 +17,7 @@ from .engine import (
     AUDIO_CREDITS, FORMATS, QUALITIES, VIDEO_CREDITS, NotSignedIn, Video, at_a_terminal, download, expand, links_in, saved_key,
     sign_in,
 )
+from yt_dlp_plugins.extractor.suprsonic import public_credit_link
 
 KEY_PAGE = "https://suprsonic.ai/get-api-key?utm_source={}&utm_medium=cli"
 ACCOUNT = "https://suprsonic.ai/v1/account"
@@ -104,7 +105,7 @@ class Report:
         os.replace(self.path + ".new", self.path)
 
 
-def account(credits: int) -> dict:
+def account(credits: int, *, personal: bool = False) -> dict:
     """What the key's account holds, and the one purchase that covers this many credits. A free request that changes
     nothing; empty without a key, or when the answer does not come."""
     key = (os.environ.get("SUPRSONIC_API_KEY") or "").strip() or saved_key()
@@ -114,13 +115,30 @@ def account(credits: int) -> dict:
         "Authorization": f"Bearer {key}", "User-Agent": f"bulk-video-downloader/{__version__}"})
     try:
         with urllib.request.urlopen(ask, timeout=20) as answer:
-            return json.load(answer).get("data") or {}
+            data = json.load(answer).get("data") or {}
+            # The GitHub action also reads this result, for a public workflow summary. Keep only the quote there.
+            if personal:
+                return data
+            public = {field: data[field] for field in ("credits", "need") if field in data}
+            offer = (public.get("need") or {}).get("offer")
+            if offer:
+                offer["url"] = public_credit_link(offer, "bulk-video-downloader")
+            return public
     except (OSError, ValueError, AttributeError):
         return {}
 
 
 def many(count: int, word: str) -> str:
     return f"{count:,} {word}{'' if count == 1 else 's'}"
+
+
+def _owner_output() -> bool:
+    return at_a_terminal() and sys.stdout is not None and sys.stdout.isatty()
+
+
+def _pack(offer: dict) -> str:
+    return (f"${offer['price_usd']} buys {offer['credits']:,} credits once, with no subscription"
+            f"{', enough for all of these' if offer.get('covers') else ''}:\n  {offer['url']}")
 
 
 def main(arguments: list[str] | None = None, *, via: str = "",
@@ -148,20 +166,29 @@ def main(arguments: list[str] | None = None, *, via: str = "",
         return 1
 
     price = VIDEO_CREDITS if told.format == "mp4" else AUDIO_CREDITS
-    if told.dry_run:
-        for link in videos:
-            say(link)
-        held = {} if told.free_only else account(len(videos) * price)
-        say(f"\n{many(len(videos), 'video')}. Each one its site gives to this machine is free. At most "
-            f"{many(len(videos) * price, 'credit')} if every one has to come through the API"
-            + (f"; your account has {held['credits']:,}." if "credits" in held else "."))
-        return 0
-
-    os.makedirs(told.out, exist_ok=True)
     report = Report(told.out)
     left = [link for link in videos if not report.saved(link, told.format)]
     if len(left) < len(videos):
         say(f"{many(len(videos) - len(left), 'video')} already in {told.out}, {len(left):,} to go")
+    if told.dry_run:
+        for link in left:
+            say(link)
+        if not left or told.free_only:
+            say(f"{many(len(left), 'video')} to try. No API credits needed.")
+            return 0
+        cost = len(left) * price
+        held = account(cost, personal=_owner_output())
+        say(f"\n{many(len(left), 'video')}. Each one its site gives to this machine is free. At most "
+            f"{many(cost, 'credit')} if every one has to come through the API"
+            + (f"; your account has {held['credits']:,}." if "credits" in held else "."))
+        offer = (held.get("need") or {}).get("offer") or {}
+        if told.max_credits is not None and told.max_credits < cost:
+            say(f"This run can use at most {many(told.max_credits, 'credit')} under --max-credits.")
+        elif offer.get("url") and offer.get("covers"):
+            say("If all remaining files need the API, " + _pack(offer))
+        return 0
+
+    os.makedirs(told.out, exist_ok=True)
     done, failed, free, credits, at_wall = 0, 0, 0, 0, []
     program = via.partition("/")[0] or "bulk-video-downloader"
     try:
@@ -230,14 +257,11 @@ def wall(videos: list[Video], price: int, told: argparse.Namespace, say, key_pag
             f"at most {need} here: one that does not arrive costs nothing. A key comes with 25 free credits:\n  {key_page}\n{with_key}")
     elif "no_credits" in reasons:
         # The API's refusal knows one call and offers the smallest pack; the account knows what this whole list needs.
-        offer = (account(len(videos) * price).get("need") or {}).get("offer") or {}
-        if offer.get("url"):
-            step = (f"${offer['price_usd']} buys {offer['credits']:,} credits once, with no subscription"
-                    f"{', enough for all of these' if offer.get('covers') else ''}:")
-            link = offer["url"]
-        else:
-            step = "Add credits here:"
-        say(f"\nYour Suprsonic credits are used up. These need at most {need}.\n{step}\n  {link}\n"
+        owner = _owner_output()
+        offer = (account(len(videos) * price, personal=owner).get("need") or {}).get("offer") or {}
+        fallback = link if owner and link else public_credit_link({}, "bulk-video-downloader")
+        step = _pack(offer) if offer.get("url") else f"Review credits here:\n  {fallback}"
+        say(f"\nYour Suprsonic account needs more credits. These need at most {need}.\n{step}\n"
             "Then run the same command again, and it goes on with these.")
     else:
         say(f"\nThis run may use {many(told.max_credits or 0, 'credit')}, and these need at most {need} more. Run the same command\n"
