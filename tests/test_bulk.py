@@ -19,7 +19,7 @@ FREE, BLOCKED, GONE = ("https://www.youtube.com/watch?v=" + name for name in ("f
 
 
 class Api(BaseHTTPRequestHandler):
-    asked, paid, credits, jobs, offer = [], set(), 100, [], None
+    asked, paid, credits, jobs, offer, welcome = [], set(), 100, [], None, None
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -42,7 +42,8 @@ class Api(BaseHTTPRequestHandler):
         if self.path.startswith("/v1/account"):
             type(self).jobs.append(int(self.path.split("need=")[1]))
             need = {"credits": self.jobs[-1], "enough": False, "short": self.jobs[-1], "offer": self.offer}
-            answer = json.dumps({"success": True, "data": {"credits": self.credits, **({"need": need} if self.offer else {})}})
+            answer = json.dumps({"success": True, "data": {"credits": self.credits, **({"need": need} if self.offer else {}),
+                                                          **({"welcome_credits": self.welcome} if self.welcome else {})}})
             self.send_response(200 if self.headers["Authorization"] == "Bearer omk_test" else 401)
             self.end_headers()
             return self.wfile.write(answer.encode())
@@ -74,7 +75,7 @@ def api(monkeypatch):
     monkeypatch.setattr(suprsonic, "API", f"{base}/v1/video/download")
     monkeypatch.setenv("SUPRSONIC_API_KEY", "omk_test")
     monkeypatch.setattr(cli, "ACCOUNT", f"{base}/v1/account")
-    Api.asked, Api.paid, Api.credits, Api.jobs, Api.offer = [], set(), 100, [], None
+    Api.asked, Api.paid, Api.credits, Api.jobs, Api.offer, Api.welcome = [], set(), 100, [], None, None
     yield Api
     server.shutdown()
 
@@ -209,6 +210,16 @@ def test_preview_only_prices_the_unsaved_files_and_keeps_sign_in_private(api, tm
     assert cli.main(args + ["--max-credits", "2"]) == 0 and "PRIVATE" not in capsys.readouterr().out
     assert cli.main(args + ["--free-only"]) == 0 and "No API credits needed" in capsys.readouterr().out
     assert (out / "report.csv").read_bytes() == before and not api.asked
+
+
+def test_an_account_whose_free_credits_wait_for_its_email_is_offered_that_and_no_pack(api, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "_owner_output", lambda: True)
+    api.credits, api.welcome = 0, {"status": "confirm_email", "credits": 25, "email": "owner@example.test",
+                                   "action_url": "https://suprsonic.ai/app/api"}
+    assert cli.main([BLOCKED, "-o", str(tmp_path)]) == 1
+    said = capsys.readouterr().out
+    assert '"Confirm your email", from support@suprsonic.ai' in said and "run the same command again" in said
+    assert "needs more credits" not in said and "buys" not in said
 
 
 def test_the_command_says_when_a_file_is_missing(tmp_path):

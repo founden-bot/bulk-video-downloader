@@ -17,7 +17,7 @@ from .engine import (
     AUDIO_CREDITS, FORMATS, QUALITIES, VIDEO_CREDITS, NotSignedIn, Video, at_a_terminal, download, expand, links_in, saved_key,
     sign_in,
 )
-from yt_dlp_plugins.extractor.suprsonic import public_credit_link
+from yt_dlp_plugins.extractor.suprsonic import confirm_step, public_credit_link
 
 KEY_PAGE = "https://suprsonic.ai/get-api-key?utm_source={}&utm_medium=cli"
 ACCOUNT = "https://suprsonic.ai/v1/account"
@@ -258,7 +258,12 @@ def wall(videos: list[Video], price: int, told: argparse.Namespace, say, key_pag
     elif "no_credits" in reasons:
         # The API's refusal knows one call and offers the smallest pack; the account knows what this whole list needs.
         owner = _owner_output()
-        offer = (account(len(videos) * price, personal=owner).get("need") or {}).get("offer") or {}
+        held = account(len(videos) * price, personal=owner)
+        step = confirm_step(held.get("welcome_credits") or {})
+        if step:
+            say(f"\n{step}\nThen run the same command again, and it goes on with these.")
+            return
+        offer = (held.get("need") or {}).get("offer") or {}
         fallback = link if owner and link else public_credit_link({}, "bulk-video-downloader")
         step = _pack(offer) if offer.get("url") else f"Review credits here:\n  {fallback}"
         say(f"\nYour Suprsonic account needs more credits. These need at most {need}.\n{step}\n"

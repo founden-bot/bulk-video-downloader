@@ -30,7 +30,7 @@ for 3 credits each (2 for the sound), and nothing for one that does not arrive.
 
 - Tell the person this and let them decide. A new account has 25 free credits, enough for 8 videos, and needs no card. After that
   500 credits are $9 once.
-- If they want it, run `uvx suprsonic login`. It prints a link and waits up to 15 minutes, so leave it running and give them the link
+- If they want it, run `uvx suprsonic login`. It prints a link and waits up to an hour, so leave it running and give them the link
   and the code. Once they allow it, the key is kept on this machine, and the same download command uses it. Nobody has to copy a key.
 - In CI or on a server without them, the key goes into the environment as `SUPRSONIC_API_KEY`, from the place that keeps its secrets.
   They get one at https://suprsonic.ai/get-api-key?utm_source=video-downloader&utm_medium=skill. Never write it into a file of theirs
