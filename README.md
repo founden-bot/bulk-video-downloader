@@ -1,5 +1,8 @@
 # Bulk video downloader
 
+
+> **1-Click Editor MCP & Auto-Top-Up:** Connect Suprsonic's hosted OAuth MCP server (`https://suprsonic.ai/v1/mcp/connect`) in [Cursor](https://suprsonic.ai/mcp?client=cursor) or [VS Code](https://suprsonic.ai/mcp?client=vscode) on one pay-on-success balance (25 free credits, $0 on failed calls, optional single-checkout Auto-Top-Up on [suprsonic.ai/plans](https://suprsonic.ai/plans)).
+
 Download videos in bulk from a list of URLs: YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook, X (Twitter), Vimeo and
 the [other sites yt-dlp reads](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). As MP4, or the sound as MP3 or
 M4A. From the command line or Python.
